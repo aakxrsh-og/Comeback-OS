@@ -8,34 +8,34 @@ The PWA calls this Worker for THE SYSTEM mentor. The Worker holds the provider k
 - Set `GEMINI_MODEL` to a model enabled for the provider project.
 - Add `GEMINI_API_KEY` as an encrypted Worker secret. If a key was previously exposed, revoke it and create a replacement directly in the provider console. Never share a key in chat, commit it, or print it in a terminal.
 - Configure `GOOGLE_CLIENT_ID` as the public OAuth 2.0 Web client ID. The browser signs in through Google Identity Services; the Worker verifies RS256 signature against Google's published signing keys and checks issuer, audience, verified email, issued-at and expiry. It never trusts an identity claim sent separately from the bearer token.
-- The Cloudflare account was verified with `wrangler whoami` on 2026-11-14. No namespace ID is configured in this repository, and the Worker fails closed with HTTP 503 until `MENTOR_RATE_LIMIT` is bound.
-- Cloudflare's built-in rate limits are approximate and location-scoped, not strict global quotas. The account owner must confirm that the chosen ID is unique.
+- A read-only audit of all three account Worker scripts on 2026-11-14 found no existing rate-limit bindings. Local `wrangler.toml` uses namespace ID `1`, which was unused across those audited scripts. This only prepares local configuration; deployment remains unchanged until approved.
+- Cloudflare's built-in rate limits are approximate and location-scoped, not strict global quotas.
 
-Before deployment, add this exact binding shape to `wrangler.toml`, replacing the placeholder with a positive integer namespace ID that the Cloudflare account owner confirms is unique:
+The prepared local `wrangler.toml` contains this binding. The read-only audit found no rate-limit binding in any account Worker script, so ID `1` was selected as unused in that account:
 
 ```toml
 [[ratelimits]]
 name = "MENTOR_RATE_LIMIT"
-namespace_id = "<ACCOUNT_UNIQUE_POSITIVE_INTEGER>"
+namespace_id = "1"
 
   [ratelimits.simple]
   limit = 10
   period = 60
 ```
 
-Cloudflare rate-limit bindings use developer-defined integer namespace IDs; there is no repository-side value to verify without account access. See [Cloudflare rate-limit bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+Cloudflare rate-limit bindings use developer-defined integer namespace IDs. See [Cloudflare rate-limit bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). The deployed Worker has not received this binding because no deployment was performed.
 
 ### Account-owner setup (no deployment performed)
 
 1. The OAuth 2.0 **Web application** Client ID is configured in `wrangler.toml`. In Google Cloud Console, verify that its Authorized JavaScript origins include exactly `https://aakxrsh-og.github.io` (no project path). This implementation uses Google Identity Services popup credential flow; no authorized redirect URI is required. Do not use a client secret in the static app.
-2. In the Cloudflare account that owns `comeback-os-ai1`, confirm the Worker account and select an unused positive integer for a unique rate-limit namespace. Use the exact `[[ratelimits]]` block above; do not copy a namespace ID from an example or another account. The rate limit is approximate and per Cloudflare location.
+2. The account audit found no current rate-limit bindings and prepared namespace ID `1` locally. Review that choice before deployment; the rate limit is approximate and per Cloudflare location.
 3. Keep the configured public Client ID in `GOOGLE_CLIENT_ID`. The frontend obtains this same value from `/api/auth/config`; Worker JWT audience validation compares against it. Keep `ALLOWED_ORIGINS` exactly equal to the published origin and do not add the `/Comeback-OS/` path.
 4. From `backend/`, run `npx wrangler whoami` to confirm the intended account. Run `npx wrangler secret list` to verify that a secret named `GEMINI_API_KEY` exists; this lists metadata only, never the value. If it is absent, use `npx wrangler secret put GEMINI_API_KEY` and paste the key only into Wrangler's interactive prompt.
 5. Run `npx wrangler deploy --dry-run` to validate the prepared bundle/configuration. This does not deploy. Before any real deployment, explicitly review `wrangler.toml`, confirm the origin, OAuth client, unique namespace, and secret presence, then separately approve deployment. No deploy was performed for this branch.
 
-The public OAuth Client ID is present in `wrangler.toml`. In the latest local verification (2026-11-14), `wrangler whoami` confirmed authentication in the configured Cloudflare account, and `wrangler secret list --name comeback-os-ai1` confirmed `GEMINI_API_KEY` exists (name and type only; its value was never read). The deployed `/health` endpoint returned 200, while `/api/auth/config` returned 503 with `configured:false`; therefore live sign-in and Gemini are not ready.
+The public OAuth Client ID is present in local `wrangler.toml`. The account audit found that deployed `comeback-os-ai1` has an empty `GOOGLE_CLIENT_ID`; its `/health` endpoint returned 200, while `/api/auth/config` returned 503 with `configured:false`. Secret metadata confirmed `GEMINI_API_KEY` exists (name only; its value was never read). Live sign-in and Gemini are not ready until the local configuration is deployed and verified.
 
-The local Wrangler target and frontend now both use `comeback-os-ai1`. `MENTOR_RATE_LIMIT` is referenced by Worker code but is absent from this repository's `wrangler.toml`. The account owner must inspect existing Worker bindings and select a positive integer confirmed unique within the account before adding the binding below. No ID has been guessed or reused. The local `wrangler deploy --dry-run` passed, but listed only `ALLOWED_ORIGINS`, `GEMINI_MODEL`, and `GOOGLE_CLIENT_ID`; it does not verify live secrets or bindings. No production configuration or secrets were changed, and no deployment was performed.
+The local Wrangler target and frontend use `comeback-os-ai1`. Local `wrangler.toml` now includes `MENTOR_RATE_LIMIT` namespace `1`, limit 10 and period 60, after a read-only audit found no existing rate-limit bindings across the three account Worker scripts. The dry-run confirms this local binding. It does not verify production secret values or change production configuration. No deployment was performed.
 
 ### Identity and data boundary
 
